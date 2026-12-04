@@ -14,7 +14,8 @@ interface LogEntry {
   screenshotPath?: string  // parsed from SCREENSHOT: marker
 }
 
-const SCREENSHOT_RE = /\s+SCREENSHOT:(\S+\.png)\s*$/
+const MAX_ENTRIES = 2000
+const SCREENSHOT_RE =/\s+SCREENSHOT:(\S+\.png)\s*$/
 const URL_RE = /(https?:\/\/[^\s]+)/g
 const BROWSABLE_URL_RE = /^https?:\/\/www\./
 const KNOWN_LEVELS: Level[] = ['DEBUG', 'INFO', 'WARNING', 'ERROR']
@@ -80,17 +81,42 @@ function LogViewer() {
     // + live tail) only carries the levels being viewed; a DEBUG burst can no
     // longer crowd INFO/WARNING/ERROR out of the buffer.
     setEntries([])
-    const source = openLogsStream(Array.from(levelFilter))
-    source.onmessage = (e) => {
-      const data = JSON.parse(e.data)
-      setEntries((prev) => {
-        const entry = parsePayload(data)
-        const next = [...prev, entry]
-        return next.length > 2000 ? next.slice(-2000) : next
-      })
+    let source: EventSource | null = null
+    let reconnectTimer: ReturnType<typeof setTimeout>
+    let destroyed = false
+    // Every new stream replays the last rows as its history seed, so a
+    // reconnect would otherwise show them twice.
+    const seen = new Set<number>()
+
+    function connect() {
+      source = openLogsStream(Array.from(levelFilter))
+      source.onmessage = (e) => {
+        const data = JSON.parse(e.data)
+        if (seen.has(data.id)) return
+        seen.add(data.id)
+        // Same bound as the rows themselves; a Set iterates in insertion order,
+        // so the first value is the oldest.
+        if (seen.size > MAX_ENTRIES) seen.delete(seen.values().next().value as number)
+        setEntries((prev) => {
+          const entry = parsePayload(data)
+          const next = [...prev, entry]
+          return next.length > MAX_ENTRIES ? next.slice(-MAX_ENTRIES) : next
+        })
+      }
+      // close() stops EventSource's own retry, so reconnect by hand. Without
+      // this a single dropped connection leaves the view silently dead.
+      source.onerror = () => {
+        source?.close()
+        if (!destroyed) reconnectTimer = setTimeout(connect, 3000)
+      }
     }
-    source.onerror = () => source.close()
-    return () => source.close()
+
+    connect()
+    return () => {
+      destroyed = true
+      source?.close()
+      clearTimeout(reconnectTimer)
+    }
   }, [levelFilter])
 
   const filtered = useMemo(() => {
