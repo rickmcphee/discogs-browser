@@ -145,6 +145,69 @@ describe('LogViewer', () => {
     })
   })
 
+  describe('after the stream errors', () => {
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('reopens the stream after a backoff instead of staying dead', () => {
+      render(<LogViewer />)
+      const first = MockEventSource.instance!
+      const opened = (openLogsStream as any).mock.calls.length
+
+      act(() => { first.onerror?.() })
+      expect(first.close).toHaveBeenCalled()
+      expect((openLogsStream as any).mock.calls.length).toBe(opened)
+
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect((openLogsStream as any).mock.calls.length).toBe(opened + 1)
+      expect(MockEventSource.instance).not.toBe(first)
+    })
+
+    it('shows entries from the reopened stream without duplicating replayed history', () => {
+      render(<LogViewer />)
+      const first = MockEventSource.instance!
+      act(() => { first.emit({ id: 1, time: 't', level: 'INFO', logger: 'l', machine: 'm', message: 'already seen' }) })
+
+      act(() => { first.onerror?.() })
+      act(() => { vi.advanceTimersByTime(3000) })
+
+      act(() => {
+        const second = MockEventSource.instance!
+        second.emit({ id: 1, time: 't', level: 'INFO', logger: 'l', machine: 'm', message: 'already seen' })
+        second.emit({ id: 2, time: 't', level: 'INFO', logger: 'l', machine: 'm', message: 'fresh after reconnect' })
+      })
+
+      expect(screen.getAllByText('already seen')).toHaveLength(1)
+      expect(screen.getByText('fresh after reconnect')).toBeInTheDocument()
+    })
+
+    it('still skips replayed recent rows after the buffer has overflowed', () => {
+      render(<LogViewer />)
+      const first = MockEventSource.instance!
+      act(() => {
+        for (let id = 1; id <= 2100; id++) {
+          first.emit({ id, time: 't', level: 'INFO', logger: 'l', machine: 'm', message: `row ${id}` })
+        }
+      })
+      act(() => { first.onerror?.() })
+      act(() => { vi.advanceTimersByTime(3000) })
+      act(() => {
+        MockEventSource.instance!.emit({ id: 2100, time: 't', level: 'INFO', logger: 'l', machine: 'm', message: 'row 2100' })
+      })
+      expect(screen.getAllByText('row 2100')).toHaveLength(1)
+      expect(screen.getByText('2000 lines')).toBeInTheDocument()
+    })
+
+    it('does not reopen once unmounted', () => {
+      const { unmount } = render(<LogViewer />)
+      act(() => { MockEventSource.instance!.onerror?.() })
+      const opened = (openLogsStream as any).mock.calls.length
+      unmount()
+      act(() => { vi.advanceTimersByTime(10000) })
+      expect((openLogsStream as any).mock.calls.length).toBe(opened)
+    })
+  })
+
   it('renders a multi-line message with its line breaks intact', () => {
     render(<LogViewer />)
     emitEntry({ level: 'ERROR', message: 'caught something\nTraceback (most recent call last):\n  File "x.py", line 1' })
