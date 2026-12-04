@@ -181,6 +181,23 @@ describe('LogViewer', () => {
       expect(screen.getByText('fresh after reconnect')).toBeInTheDocument()
     })
 
+    it('still skips replayed recent rows after the buffer has overflowed', () => {
+      render(<LogViewer />)
+      const first = MockEventSource.instance!
+      act(() => {
+        for (let id = 1; id <= 2100; id++) {
+          first.emit({ id, time: 't', level: 'INFO', logger: 'l', machine: 'm', message: `row ${id}` })
+        }
+      })
+      act(() => { first.onerror?.() })
+      act(() => { vi.advanceTimersByTime(3000) })
+      act(() => {
+        MockEventSource.instance!.emit({ id: 2100, time: 't', level: 'INFO', logger: 'l', machine: 'm', message: 'row 2100' })
+      })
+      expect(screen.getAllByText('row 2100')).toHaveLength(1)
+      expect(screen.getByText('2000 lines')).toBeInTheDocument()
+    })
+
     it('does not reopen once unmounted', () => {
       const { unmount } = render(<LogViewer />)
       act(() => { MockEventSource.instance!.onerror?.() })

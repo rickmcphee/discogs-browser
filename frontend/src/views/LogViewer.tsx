@@ -14,7 +14,8 @@ interface LogEntry {
   screenshotPath?: string  // parsed from SCREENSHOT: marker
 }
 
-const SCREENSHOT_RE = /\s+SCREENSHOT:(\S+\.png)\s*$/
+const MAX_ENTRIES = 2000
+const SCREENSHOT_RE =/\s+SCREENSHOT:(\S+\.png)\s*$/
 const URL_RE = /(https?:\/\/[^\s]+)/g
 const BROWSABLE_URL_RE = /^https?:\/\/www\./
 const KNOWN_LEVELS: Level[] = ['DEBUG', 'INFO', 'WARNING', 'ERROR']
@@ -93,10 +94,13 @@ function LogViewer() {
         const data = JSON.parse(e.data)
         if (seen.has(data.id)) return
         seen.add(data.id)
+        // Same bound as the rows themselves; a Set iterates in insertion order,
+        // so the first value is the oldest.
+        if (seen.size > MAX_ENTRIES) seen.delete(seen.values().next().value as number)
         setEntries((prev) => {
           const entry = parsePayload(data)
           const next = [...prev, entry]
-          return next.length > 2000 ? next.slice(-2000) : next
+          return next.length > MAX_ENTRIES ? next.slice(-MAX_ENTRIES) : next
         })
       }
       // close() stops EventSource's own retry, so reconnect by hand. Without
