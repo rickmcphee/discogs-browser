@@ -373,6 +373,20 @@ class _RespxBridgeTransport(_authlib_httpx.BaseTransport):
 
 
 @pytest.fixture(autouse=True)
+def _reset_shopify_throttle(monkeypatch):
+    """shopify_throttle is process-global state: a 429 in one test would put
+    every later test's Shopify walk into cooldown, and its real 15s gap would
+    stall any that make more than one request. Gap and cooldown behaviour are
+    tested in test_shopify_throttle.py, which sets its own values."""
+    import shopify_throttle
+
+    shopify_throttle.reset()
+    monkeypatch.setattr(shopify_throttle, "MIN_GAP_SECONDS", 0.0)
+    yield
+    shopify_throttle.reset()
+
+
+@pytest.fixture(autouse=True)
 def _clear_config_cache():
     """load_config() caches the app_config row for a couple of seconds, and
     that cache is process-global while the row is one shared singleton for the

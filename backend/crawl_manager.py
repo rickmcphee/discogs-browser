@@ -3,6 +3,7 @@ import time
 from typing import Optional
 from starlette.concurrency import run_in_threadpool
 from logging_config import get_logger
+from shopify_throttle import ShopifyCooldownError
 
 log = get_logger("crawl_manager")
 
@@ -1913,7 +1914,14 @@ class CrawlManager:
                 try:
                     items = await self._run_catalog_crawler(crawler)
                 except Exception as e:
-                    is_rate_limited = isinstance(e, httpx.HTTPStatusError) and e.response.status_code == 429
+                    # A store skipped for the Shopify cooldown is a rate-limited
+                    # one by inheritance: it made no request, but only because a
+                    # 429 already told us the IP is blocked, so it belongs in the
+                    # resume set and in the streak that aborts the run.
+                    is_rate_limited = (
+                        isinstance(e, ShopifyCooldownError)
+                        or (isinstance(e, httpx.HTTPStatusError) and e.response.status_code == 429)
+                    )
                     if is_rate_limited:
                         # Not counted against the breaker: a 429 already has its
                         # own handling (never retried, plus the two-consecutive-
@@ -1921,7 +1929,10 @@ class CrawlManager:
                         # condition rather than a sign this site is broken --
                         # see 2026-08-02-stock-sync-429-backoff-design.md's
                         # 2026-08-04 amendment.
-                        log.warning("[%s] Stock crawl rate-limited (HTTP 429): %s", crawler._db_site_name, e)
+                        log.warning(
+                            "[%s] Stock crawl rate-limited%s: %s", crawler._db_site_name,
+                            " (Shopify cooldown)" if isinstance(e, ShopifyCooldownError) else " (HTTP 429)", e,
+                        )
                         consecutive_429_sites.append(crawler._db_site_name)
                         rate_limited.append(crawler)
                     else:
