@@ -1,6 +1,7 @@
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import AsyncIterator, Optional
 import httpx
+import shopify_throttle
 from catalog_http import get_with_retry
 from config import load_config
 from crawl_progress import report_page
@@ -72,7 +73,18 @@ async def iter_products(
     entire budget (up to ~10 minutes) before giving up anyway. Raising immediately lets
     the caller (_sync_stock) move on, or abort the run via its own 2-consecutive-429
     circuit breaker, much sooner.
+
+    The throttle is on the source IP, so a 429 from any store also puts every
+    Shopify-backed store into a process-wide cooldown (shopify_throttle): a walk
+    that starts, or is waiting for its turn, inside it raises
+    ShopifyCooldownError without sending a request. Every request, whichever
+    store it is for, also waits for shopify_throttle.MIN_GAP_SECONDS since the
+    previous one.
     """
+    # Before the client, the config read and the pacing sleep: a store skipped
+    # for cooldown must cost nothing, and a walk for every Shopify store behind
+    # a 429 would otherwise each sleep a jittered delay to learn that.
+    shopify_throttle.check_cooldown()
     cfg = load_config()
     delay = float(cfg.get("crawl_delay_seconds", 30))
     failure_limit = int(cfg.get("consecutive_failure_limit", 10))
@@ -82,11 +94,17 @@ async def iter_products(
     async with httpx.AsyncClient(cookies=cookies) as client:
         while True:
             url = f"{base_url}/collections/{collection_slug}/products.json"
-            r = await get_with_retry(
-                client, url,
-                params={"limit": _PAGE_LIMIT, "page": page},
-                delay=delay, failure_limit=failure_limit, min_delay=min_delay,
-            )
+            try:
+                r = await get_with_retry(
+                    client, url,
+                    params={"limit": _PAGE_LIMIT, "page": page},
+                    delay=delay, failure_limit=failure_limit, min_delay=min_delay,
+                    gate=shopify_throttle.wait_turn,
+                )
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code == 429:
+                    shopify_throttle.record_429(url)
+                raise
             products = r.json().get("products")
             # An empty LIST is exhaustion, and the only thing that is. A
             # missing, null or retyped field is drift, and reading it as

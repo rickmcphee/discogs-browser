@@ -1,5 +1,6 @@
 import random
 from asyncio import sleep
+from typing import Awaitable, Callable, Optional
 
 import httpx
 
@@ -23,6 +24,7 @@ async def get_with_retry(
     headers=None,
     allow_404: bool = False,
     min_delay: float = 0.0,
+    gate: Optional[Callable[[], Awaitable[None]]] = None,
 ) -> httpx.Response:
     """Paced GET with the catalog-crawl retry budget, shared by every
     httpx-based catalog crawler.
@@ -53,10 +55,17 @@ async def get_with_retry(
     value alone still permits a sleep of `min_delay / 2`. Defaulting to 0
     leaves every caller that does not set it byte-for-byte unchanged,
     including the tests across this repo that pace with `delay=0`.
+
+    `gate` is awaited after the pacing sleep and before every attempt, retries
+    included. It lets a caller hold the request on shared state the sleep cannot
+    see -- shopify_throttle's cross-store gap and cooldown -- and may raise to
+    cancel it. Defaulting to None leaves every other caller unchanged.
     """
     consecutive_failures = 0
     while True:
         await sleep(random.uniform(max(delay * 0.5, min_delay), max(delay, min_delay)))
+        if gate is not None:
+            await gate()
         try:
             r = await client.get(url, params=params, headers=headers, timeout=REQUEST_TIMEOUT)
             if allow_404 and r.status_code == 404:

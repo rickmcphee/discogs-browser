@@ -6544,6 +6544,46 @@ async def test_sync_stock_aborts_after_two_consecutive_429_crawlers(pg_schema, m
     assert not any(e.get("source") == "Never Attempted" for e in events)
 
 
+async def test_sync_stock_counts_a_shopify_cooldown_skip_toward_the_429_abort(pg_schema, manager, monkeypatch):
+    """The first store takes a real 429; the second is skipped by the shared
+    Shopify cooldown without a request. Both are rate-limited, so the run
+    aborts and the resume covers the skipped store too."""
+    import crawler as crawler_module
+    from shopify_throttle import ShopifyCooldownError
+
+    with db.get_admin_pool().connection() as conn:
+        for name in ["First Shopify", "Second Shopify", "Never Attempted"]:
+            db.register_crawler(conn, name, f"/path/{name}.py", crawler_type="catalog")
+        conn.commit()
+        ids = {row["site_name"]: row["id"] for row in conn.execute("SELECT id, site_name FROM crawlers").fetchall()}
+
+    class _Crawler:
+        crawler_type = "catalog"
+
+        def __init__(self, name, error):
+            self._db_id = ids[name]
+            self._db_site_name = name
+            self._error = error
+
+        async def crawl_catalog(self):
+            raise self._error
+            yield  # pragma: no cover
+
+    request = httpx.Request("GET", "https://example.test/products.json")
+    monkeypatch.setattr(crawler_module, "load_enabled_crawlers", lambda enabled: [
+        _Crawler("First Shopify", httpx.HTTPStatusError("429", request=request, response=httpx.Response(429))),
+        _Crawler("Second Shopify", ShopifyCooldownError(1500)),
+        _Crawler("Never Attempted", RuntimeError("must not run")),
+    ])
+
+    await manager._sync_stock()
+
+    aborted = next(e for e in manager.recent_events() if e["status"] == "stock_sync_aborted")
+    assert aborted["sources"] == ["First Shopify", "Second Shopify"]
+    assert "Second Shopify" in aborted["resume_sources"]
+    assert manager._site_consecutive_failures.get(ids["Second Shopify"], 0) == 0
+
+
 async def test_sync_stock_resets_429_streak_after_a_success(pg_schema, manager, monkeypatch):
     import crawler as crawler_module
 
