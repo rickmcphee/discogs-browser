@@ -100,6 +100,7 @@ async def iter_products(
                     params={"limit": _PAGE_LIMIT, "page": page},
                     delay=delay, failure_limit=failure_limit, min_delay=min_delay,
                     gate=shopify_throttle.wait_turn,
+                    precheck=shopify_throttle.check_cooldown,
                 )
             except httpx.HTTPStatusError as e:
                 if e.response.status_code == 429:

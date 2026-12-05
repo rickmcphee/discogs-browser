@@ -94,3 +94,23 @@ def test_record_429_logs_the_traffic_that_preceded_it(caplog):
     shopify_throttle.record_429("https://a.myshopify.test/x")
     assert any("after 7 requests" in r.message for r in caplog.records)
     assert shopify_throttle._requests_since_429 == 0
+
+
+@respx.mock
+async def test_a_cooldown_started_mid_walk_stops_it_before_the_pacing_sleep(tmp_config_dir, monkeypatch):
+    save_config({"crawl_delay_seconds": 40})
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr("catalog_http.sleep", fake_sleep)
+    respx.get(_URL_A, params={"limit": "250", "page": "1"}).mock(return_value=_ok([{"id": 1}]))
+    walk = iter_products("https://a.myshopify.test", "vinyl")
+    assert (await walk.__anext__())["id"] == 1
+    sleeps.clear()
+
+    shopify_throttle.record_429("https://b.myshopify.test/x")
+    with pytest.raises(ShopifyCooldownError):
+        await walk.__anext__()
+    assert sleeps == []
