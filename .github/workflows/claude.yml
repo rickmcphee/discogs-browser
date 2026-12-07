@@ -185,7 +185,7 @@ jobs:
       # App logins by appending the suffix when GraphQL returns it bare
       # (`resolveActorName`), which REST does not show. A pattern that matches
       # nothing costs nothing; a missing one loses the review.
-      - uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
+      - uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1
         if: steps.pr.outputs.same_repo != 'false'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
