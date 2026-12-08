@@ -13,7 +13,7 @@ dependencies = [
     "httpx>=0.29.0",
     "rapidfuzz>=3.14.5",
     "sse-starlette>=3.5.1",
-    "anthropic>=2.14.0",
+    "anthropic>=2.17.0",
     "playwright>=1.65.2",
     "playwright-stealth>=2.0.3",
     "apscheduler>=3.11.3,<4.0",
@@ -21,14 +21,14 @@ dependencies = [
     "Pillow>=12.3.0",
     "psycopg[binary]>=3.3.9,<4.0",
     "psycopg-pool>=3.3.3,<4.0",
-    "cryptography>=50.0.2,<51",
+    "cryptography>=51.0.1,<52",
     # >=1.8: from 1.8 authlib's httpx_client transports over httpx2 whenever
     # it is importable, and the tests mock through a transport injected into
     # the OAuth1 clients (conftest.py's bridge fixture) whose module selection
     # mirrors that same rule. 1.7.x always transports over httpx regardless,
     # which would put the bridge's httpx2 responses inside an httpx client --
     # the floor keeps both sides choosing identically.
-    "authlib>=1.9.10,<2.0",
+    "authlib>=1.9.11,<2.0",
 ]
 
 [project.optional-dependencies]
