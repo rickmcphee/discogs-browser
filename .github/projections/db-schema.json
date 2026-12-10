@@ -1,0 +1,21 @@
+{
+  "id": "db-schema",
+  "title": "DB schema",
+  "extractor": {
+    "sources": [
+      ".github/projections/db-schema/extract.py"
+    ],
+    "access": "files",
+    "command": [
+      "python3",
+      ".github/projections/db-schema/extract.py"
+    ]
+  },
+  "renderer": "database",
+  "tokens": {
+    "estimator": "1"
+  },
+  "relevance": [
+    "backend/db.py"
+  ]
+}
