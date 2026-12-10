@@ -64,7 +64,7 @@ def add_column(table, spec):
 for table, body in table_blocks():
     columns.setdefault(table, {})
     for part in split_top_level(body):
-        head = part.split(" ", 1)[0].upper()
+        head = re.match(r"\w+", part).group(0).upper()
         if head in KEYWORDS:
             pk = re.match(r"PRIMARY KEY\s*\(([^)]*)\)", part, re.I)
             if pk:
