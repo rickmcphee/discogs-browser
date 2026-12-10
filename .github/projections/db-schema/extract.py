@@ -2,7 +2,8 @@
 
 The schema lives in SQL strings inside db.py: CREATE TABLE IF NOT EXISTS
 blocks plus later ALTER TABLE ... ADD COLUMN IF NOT EXISTS migrations.
-Both are read, so a column added by migration appears on its table.
+Both are read, so a column added by migration appears on its table, and
+DROP NOT NULL / DROP COLUMN migrations are applied to give the final schema.
 """
 
 import re
@@ -75,9 +76,25 @@ for table, body in table_blocks():
             continue
         add_column(table, part)
 
-for m in re.finditer(r"ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS ([^;]+);", text):
-    if m.group(1) in columns:
-        add_column(m.group(1), " ".join(m.group(2).split()))
+relaxed = set()  # (table, column) whose NOT NULL a migration drops
+
+ALTERS = re.compile(
+    r"ALTER TABLE (\w+)\s+(?:"
+    r"ADD COLUMN IF NOT EXISTS ([^;]+)"
+    r"|ALTER COLUMN (\w+) DROP NOT NULL"
+    r"|DROP COLUMN (?:IF EXISTS )?(\w+))\s*;"
+)
+for m in ALTERS.finditer(text):
+    table, added, relaxed_col, dropped = m.groups()
+    if table not in columns:
+        continue
+    if added:
+        add_column(table, " ".join(added.split()))
+    elif relaxed_col:
+        relaxed.add((table, relaxed_col))
+    elif dropped:
+        columns[table].pop(dropped, None)
+        relaxed.discard((table, dropped))
 
 entities, relationships = {}, {}
 for table in sorted(columns):
@@ -91,7 +108,8 @@ for table in sorted(columns):
             "label": name,
             "data": {
                 "type": ty,
-                "nullable": not re.search(r"NOT NULL|PRIMARY KEY", rest) and name not in pks.get(table, []),
+                "nullable": (not re.search(r"NOT NULL|PRIMARY KEY", rest) and name not in pks.get(table, []))
+                        or ((table, name) in relaxed and name not in pks.get(table, [])),
                 "primaryKey": name in pks.get(table, []),
             },
         }
