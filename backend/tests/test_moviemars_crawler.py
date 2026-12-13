@@ -162,3 +162,34 @@ def test_results_sorted_cheapest_priced_first():
                   _p(price="25.95", url="/products/c"))
     res = Crawler._parse(rel, pl)
     assert [r["price"] for r in res] == [25.95, 40.95, None]
+
+
+@pytest.mark.parametrize("subtitle", ["(Live on Vinyl)", "(Remixes on Vinyl)", "(Live)"])
+def test_live_and_remix_subtitles_do_not_match_the_studio_album(subtitle):
+    rel = {"artist": "Slint", "title": "Spiderland"}
+    assert Crawler._parse(rel, _payload(_p(title=f"Spiderland {subtitle}"))) == []
+
+
+@pytest.mark.parametrize("bundle", ["Presence [LP/2CD]", "Presence [2CD]", "Presence (LP/2DVD)", "Presence [LP + 3 CD]"])
+def test_disc_count_prefixes_count_as_other_media(bundle):
+    rel = {"artist": "Led Zeppelin", "title": "Presence"}
+    assert Crawler._parse(rel, _payload(_p(title=bundle, tags=["Led Zeppelin"]))) == []
+
+
+def test_combining_marks_keep_distinct_titles_distinct():
+    rel = {"artist": "कलाकार", "title": "किताब"}
+    right = _p(title="किताब", tags=["कलाकार"])
+    wrong = _p(title="कुतुब", tags=["कलाकार"])
+    res = Crawler._parse(rel, _payload(wrong, right))
+    assert [r["title"] for r in res] == ["किताब"]
+
+
+def test_symbol_only_artist_is_still_checked():
+    rel = {"artist": "!!!", "title": "Shake the Shudder"}
+    ok = _p(title="Shake the Shudder", tags=["!!!"], url="/products/ok")
+    other = _p(title="Shake the Shudder", tags=["Someone Else"], url="/products/other")
+    assert [r["url"] for r in Crawler._parse(rel, _payload(other, ok))] == ["https://www.moviemars.com/products/ok"]
+
+
+def test_release_with_no_artist_matches_nothing():
+    assert Crawler._parse({"artist": "", "title": "Spiderland"}, _payload(_p())) == []

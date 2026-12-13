@@ -1,4 +1,5 @@
 import re
+import unicodedata
 import urllib.parse
 
 import httpx
@@ -22,23 +23,31 @@ _VINYL_TYPE = "vinyl"
 _SQUARE_RE = re.compile(r"\[[^\]]*\]")
 _FORMAT_PAREN_RE = re.compile(
     r"\(\s*(?:\d+\s*x?\s*)?(?:lps?|vinyl|\d+\s*g(?:ram)?|\d+\s*[\"”]|\d+\s*inch|"
-    r"colou?red(?:\s+vinyl)?|[a-z ]*\bvinyl|lp\s*/\s*cd|cd\s*/\s*lp)\s*\)", re.I)
+    r"colou?red(?:\s+vinyl)?|lp\s*/\s*cd|cd\s*/\s*lp)\s*\)", re.I)
 _BRACKET_TEXT_RE = re.compile(r"\[([^\]]*)\]|\(([^)]*)\)")
 # A bracket naming another medium means the product is a bundle ("[LP/CD]",
 # "[Bonus CD]"), whose price is not a record's price.
-_OTHER_MEDIUM_RE = re.compile(r"\b(cd|dvd|blu-?ray|cassette|tape)\b", re.I)
+_OTHER_MEDIUM_RE = re.compile(
+    r"(?<![a-z])(?:\d+\s*x?\s*)?(?:cd|dvd|blu-?ray|cassette|tape)s?\b", re.I)
 _DISAMBIGUATOR_RE = re.compile(r"\s*\(\d+\)\s*$")
 _LEADING_THE_RE = re.compile(r"^the ")
 
 
 def _norm(s: str) -> str:
+    # Letters, digits and combining marks survive: a vowel sign is what tells
+    # two Indic titles apart, so \w alone (which drops marks) would merge them.
+    s = unicodedata.normalize("NFKC", s or "").casefold()
+    s = "".join(c if (c.isalnum() or unicodedata.category(c).startswith("M")) else " " for c in s)
     # The store strips "&" from its tags outright, so "and" is dropped on both
     # sides rather than "&" being folded into it.
-    # \w is Unicode-aware, so non-Latin titles and artists survive.
-    s = re.sub(r"[\W_]+", " ", (s or "").casefold())
     s = re.sub(r"\band\b", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return _LEADING_THE_RE.sub("", s).strip()
+
+
+def _raw(s: str) -> str:
+    # For an artist made only of symbols ("!!!"), which _norm empties.
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", s or "").casefold())
 
 
 def _title_core(title: str) -> str:
@@ -73,9 +82,15 @@ class Crawler:
         want_title = _title_core(release.get("title") or "")
         if not want_title or _title_core(product.get("title", "")) != want_title:
             return False
-        want_artist = _norm(_DISAMBIGUATOR_RE.sub("", release.get("artist") or ""))
-        if not want_artist or want_artist in ("various", "various artists"):
+        artist = _DISAMBIGUATOR_RE.sub("", release.get("artist") or "")
+        want_artist = _norm(artist)
+        if want_artist in ("various", "various artists"):
             return True
+        if not want_artist:
+            # Symbol-only name ("!!!"): compare it raw rather than waving the
+            # check through, and refuse a release with no artist at all.
+            raw = _raw(artist)
+            return bool(raw) and any(_raw(t) == raw for t in product.get("tags") or [])
         for tag in product.get("tags") or []:
             t = _norm(tag)
             if t == want_artist:
