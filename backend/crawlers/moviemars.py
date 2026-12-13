@@ -1,0 +1,136 @@
+import re
+import urllib.parse
+
+import httpx
+
+import shopify_throttle
+from crawler import clean_search_text
+from logging_config import get_logger
+
+log = get_logger("moviemars")
+
+_SUGGEST_URL = "https://www.moviemars.com/search/suggest.json"
+
+# The storefront's own product kind. The shop sells DVDs and CDs far beyond
+# its vinyl shelf, and the search is fuzzy, so this is the first gate.
+_VINYL_TYPE = "vinyl"
+
+_BRACKET_RE = re.compile(r"\[[^\]]*\]|\([^)]*\)")
+_BRACKET_TEXT_RE = re.compile(r"\[([^\]]*)\]")
+# A bracket naming another medium means the product is a bundle ("[LP/CD]",
+# "[Bonus CD]"), whose price is not a record's price.
+_OTHER_MEDIUM_RE = re.compile(r"\b(cd|dvd|blu-?ray|cassette|tape)\b", re.I)
+_DISAMBIGUATOR_RE = re.compile(r"\s*\(\d+\)\s*$")
+_LEADING_THE_RE = re.compile(r"^the ")
+
+
+def _norm(s: str) -> str:
+    # The store strips "&" from its tags outright, so "and" is dropped on both
+    # sides rather than "&" being folded into it.
+    s = re.sub(r"[^a-z0-9]+", " ", (s or "").lower())
+    s = re.sub(r"\band\b", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return _LEADING_THE_RE.sub("", s).strip()
+
+
+def _title_core(title: str) -> str:
+    return _norm(_BRACKET_RE.sub(" ", title or ""))
+
+
+class Crawler:
+    site_name: str = "MovieMars"
+    base_url: str = "https://www.moviemars.com"
+    genre_summary: str = "Large US online retailer of DVDs, CDs and new vinyl."
+
+    # [] is only ever a confirmed answer: the search answered with parseable
+    # JSON and no hit passed the vinyl/availability/identity gates. A throttle,
+    # a bad status or an unreadable body raises, so the breaker still hears
+    # about breakage. The search is fuzzy and never comes back empty on its
+    # own -- the identity gate is what produces the miss.
+    empty_result_is_expected: bool = True
+
+    @classmethod
+    def search_url(cls, release: dict) -> str:
+        return f"{cls.base_url}/search?q={urllib.parse.quote_plus(cls._query(release))}&type=product"
+
+    @staticmethod
+    def _query(release: dict) -> str:
+        artist = clean_search_text(release.get("artist") or "")
+        title = clean_search_text(release.get("title") or "")
+        return f"{artist} {title} vinyl".strip()
+
+    @staticmethod
+    def _matches(release: dict, product: dict) -> bool:
+        want_title = _title_core(release.get("title") or "")
+        if not want_title or _title_core(product.get("title", "")) != want_title:
+            return False
+        want_artist = _norm(_DISAMBIGUATOR_RE.sub("", release.get("artist") or ""))
+        if not want_artist or want_artist in ("various", "various artists"):
+            return True
+        for tag in product.get("tags") or []:
+            t = _norm(tag)
+            if t == want_artist:
+                return True
+            # The store truncates long artist names in tags ("King Gizzard
+            # The Lizard Wiza"), so a long tag the artist starts with counts.
+            if len(t) >= 20 and want_artist.startswith(t):
+                return True
+        return False
+
+    @classmethod
+    def _parse(cls, release: dict, payload: dict) -> list:
+        try:
+            products = payload["resources"]["results"]["products"]
+        except (KeyError, TypeError) as e:
+            raise RuntimeError(f"MovieMars suggest response has no products list: {e!r}")
+        if not isinstance(products, list):
+            raise RuntimeError("MovieMars suggest products is not a list")
+
+        results = []
+        for p in products:
+            if (p.get("type") or "").lower() != _VINYL_TYPE or not p.get("available"):
+                continue
+            title = p.get("title") or ""
+            if any(_OTHER_MEDIUM_RE.search(b) for b in _BRACKET_TEXT_RE.findall(title)):
+                continue
+            if not cls._matches(release, p):
+                continue
+            try:
+                price = float(p["price"])
+            except (KeyError, TypeError, ValueError):
+                price = None
+            url = urllib.parse.urljoin(cls.base_url, p.get("url") or "")
+            url = urllib.parse.urlsplit(url)._replace(query="", fragment="").geturl()
+            results.append({
+                "url": url,
+                "price": price,
+                "shipping": None,
+                "currency": "USD",
+                "condition": "New",
+                "title": title,
+                "cover_image_url": p.get("image") or (p.get("featured_image") or {}).get("url"),
+            })
+        return results
+
+    async def search(self, release: dict, page) -> list:
+        if not (release.get("title") or "").strip():
+            return []
+        params = {
+            "q": self._query(release),
+            "resources[type]": "product",
+            "resources[limit]": 10,
+            "resources[options][fields]": "title,product_type,tag",
+        }
+        shopify_throttle.check_cooldown()
+        await shopify_throttle.wait_turn()
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
+            r = await client.get(_SUGGEST_URL, params=params, headers={"Accept": "application/json"})
+        if r.status_code == 429:
+            shopify_throttle.record_429(_SUGGEST_URL)
+            raise RuntimeError("HTTP 429 (rate limited) from MovieMars -- not retried")
+        r.raise_for_status()
+        try:
+            payload = r.json()
+        except ValueError as e:
+            raise RuntimeError(f"MovieMars suggest response is not JSON: {e}")
+        return self._parse(release, payload)

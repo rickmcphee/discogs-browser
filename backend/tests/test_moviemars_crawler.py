@@ -1,0 +1,126 @@
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+import respx
+
+import shopify_throttle
+from crawlers.moviemars import Crawler, _SUGGEST_URL
+
+_FIX = Path(__file__).parent / "fixtures" / "crawlers" / "moviemars"
+
+
+def _load(name):
+    return json.loads((_FIX / f"{name}.json").read_text())
+
+
+@pytest.fixture(autouse=True)
+def _no_throttle(monkeypatch):
+    shopify_throttle.reset()
+
+    async def _noop():
+        return None
+    monkeypatch.setattr(shopify_throttle, "wait_turn", _noop)
+    yield
+    shopify_throttle.reset()
+
+
+def _p(**kw):
+    base = {"type": "Vinyl", "available": True, "title": "Spiderland", "price": "27.95",
+            "url": "/products/spiderland?_pos=1", "image": "https://cdn/x.jpg",
+            "tags": ["Slint", "Spiderland", "Vinyl"]}
+    base.update(kw)
+    return base
+
+
+def _payload(*products):
+    return {"resources": {"results": {"products": list(products)}}}
+
+
+def test_parse_real_fixture_finds_only_the_exact_lp():
+    rel = {"artist": "Radiohead", "title": "OK Computer"}
+    res = Crawler._parse(rel, _load("ok_computer"))
+    assert len(res) == 1
+    r = res[0]
+    assert r["title"] == "OK Computer [LP]"
+    assert r["price"] == 40.95
+    assert r["currency"] == "USD"
+    assert r["condition"] == "New"
+    assert r["url"] == "https://www.moviemars.com/products/ok-computer-lp"
+    assert r["cover_image_url"].startswith("https://cdn.shopify.com/")
+
+
+def test_parse_real_fixture_miss_is_empty():
+    rel = {"artist": "Zzxq", "title": "Nonexistent Record"}
+    assert Crawler._parse(rel, _load("miss")) == []
+
+
+def test_requires_vinyl_type_and_availability():
+    rel = {"artist": "Slint", "title": "Spiderland"}
+    pl = _payload(_p(type="CD"), _p(available=False), _p())
+    assert len(Crawler._parse(rel, pl)) == 1
+
+
+def test_bundle_with_other_medium_is_rejected():
+    rel = {"artist": "Led Zeppelin", "title": "Presence"}
+    p = _p(title="Presence [Deluxe Edition] [LP/CD]", tags=["Led Zeppelin"])
+    assert Crawler._parse(rel, _payload(p)) == []
+
+
+def test_different_artist_same_title_is_rejected():
+    rel = {"artist": "Someone Else", "title": "Spiderland"}
+    assert Crawler._parse(rel, _payload(_p())) == []
+
+
+def test_discogs_disambiguator_and_leading_the_ignored():
+    rel = {"artist": "The Slint (2)", "title": "Spiderland"}
+    assert len(Crawler._parse(rel, _payload(_p()))) == 1
+
+
+def test_truncated_artist_tag_matches():
+    rel = {"artist": "King Gizzard & The Lizard Wizard", "title": "Spiderland"}
+    p = _p(tags=["King Gizzard  The Lizard Wiza", "Vinyl"])
+    assert len(Crawler._parse(rel, _payload(p))) == 1
+
+
+def test_various_artists_skips_artist_check():
+    rel = {"artist": "Various", "title": "Spiderland"}
+    assert len(Crawler._parse(rel, _payload(_p(tags=["Vinyl"])))) == 1
+
+
+def test_unreadable_payload_raises():
+    with pytest.raises(RuntimeError):
+        Crawler._parse({"artist": "a", "title": "b"}, {"nope": 1})
+
+
+@respx.mock
+async def test_search_returns_hits():
+    respx.get(_SUGGEST_URL).mock(return_value=httpx.Response(200, json=_load("ok_computer")))
+    res = await Crawler().search({"artist": "Radiohead", "title": "OK Computer"}, page=None)
+    assert [r["price"] for r in res] == [40.95]
+    assert "vinyl" in respx.calls.last.request.url.params["q"]
+
+
+@respx.mock
+async def test_search_429_starts_cooldown_and_raises():
+    respx.get(_SUGGEST_URL).mock(return_value=httpx.Response(429))
+    with pytest.raises(RuntimeError, match="429"):
+        await Crawler().search({"artist": "a", "title": "b"}, page=None)
+    assert shopify_throttle.cooldown_remaining() > 0
+
+
+@respx.mock
+async def test_search_non_json_raises():
+    respx.get(_SUGGEST_URL).mock(return_value=httpx.Response(200, text="<html>"))
+    with pytest.raises(RuntimeError):
+        await Crawler().search({"artist": "a", "title": "b"}, page=None)
+
+
+@respx.mock
+async def test_search_cooldown_makes_no_request():
+    shopify_throttle.record_429("x")
+    route = respx.get(_SUGGEST_URL)
+    with pytest.raises(shopify_throttle.ShopifyCooldownError):
+        await Crawler().search({"artist": "a", "title": "b"}, page=None)
+    assert not route.called
