@@ -15,8 +15,15 @@ _SUGGEST_URL = "https://www.moviemars.com/search/suggest.json"
 # its vinyl shelf, and the search is fuzzy, so this is the first gate.
 _VINYL_TYPE = "vinyl"
 
-_BRACKET_RE = re.compile(r"\[[^\]]*\]|\([^)]*\)")
-_BRACKET_TEXT_RE = re.compile(r"\[([^\]]*)\]")
+# Square brackets are the store's own convention for edition and format
+# notes, and are dropped whole. A parenthesis can name the recording itself
+# ("1989 (Taylor's Version)"), so it is dropped only when it reads as a
+# format or pressing note.
+_SQUARE_RE = re.compile(r"\[[^\]]*\]")
+_FORMAT_PAREN_RE = re.compile(
+    r"\(\s*(?:\d+\s*x?\s*)?(?:lps?|vinyl|\d+\s*g(?:ram)?|\d+\s*[\"”]|\d+\s*inch|"
+    r"colou?red(?:\s+vinyl)?|[a-z ]*\bvinyl|lp\s*/\s*cd|cd\s*/\s*lp)\s*\)", re.I)
+_BRACKET_TEXT_RE = re.compile(r"\[([^\]]*)\]|\(([^)]*)\)")
 # A bracket naming another medium means the product is a bundle ("[LP/CD]",
 # "[Bonus CD]"), whose price is not a record's price.
 _OTHER_MEDIUM_RE = re.compile(r"\b(cd|dvd|blu-?ray|cassette|tape)\b", re.I)
@@ -27,14 +34,16 @@ _LEADING_THE_RE = re.compile(r"^the ")
 def _norm(s: str) -> str:
     # The store strips "&" from its tags outright, so "and" is dropped on both
     # sides rather than "&" being folded into it.
-    s = re.sub(r"[^a-z0-9]+", " ", (s or "").lower())
+    # \w is Unicode-aware, so non-Latin titles and artists survive.
+    s = re.sub(r"[\W_]+", " ", (s or "").casefold())
     s = re.sub(r"\band\b", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return _LEADING_THE_RE.sub("", s).strip()
 
 
 def _title_core(title: str) -> str:
-    return _norm(_BRACKET_RE.sub(" ", title or ""))
+    title = _FORMAT_PAREN_RE.sub(" ", _SQUARE_RE.sub(" ", title or ""))
+    return _norm(title)
 
 
 class Crawler:
@@ -91,7 +100,7 @@ class Crawler:
             if (p.get("type") or "").lower() != _VINYL_TYPE or not p.get("available"):
                 continue
             title = p.get("title") or ""
-            if any(_OTHER_MEDIUM_RE.search(b) for b in _BRACKET_TEXT_RE.findall(title)):
+            if any(_OTHER_MEDIUM_RE.search(a or b) for a, b in _BRACKET_TEXT_RE.findall(title)):
                 continue
             if not cls._matches(release, p):
                 continue
@@ -110,6 +119,9 @@ class Crawler:
                 "title": title,
                 "cover_image_url": p.get("image") or (p.get("featured_image") or {}).get("url"),
             })
+        # The worker stores only the first match, so the cheapest priced one
+        # has to lead and an unpriced one must not hide a priced one.
+        results.sort(key=lambda r: (r["price"] is None, r["price"] or 0.0))
         return results
 
     async def search(self, release: dict, page) -> list:

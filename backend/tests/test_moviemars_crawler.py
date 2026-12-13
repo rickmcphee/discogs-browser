@@ -124,3 +124,41 @@ async def test_search_cooldown_makes_no_request():
     with pytest.raises(shopify_throttle.ShopifyCooldownError):
         await Crawler().search({"artist": "a", "title": "b"}, page=None)
     assert not route.called
+
+
+def test_parenthetical_subtitle_distinguishes_recordings():
+    rel = {"artist": "Taylor Swift", "title": "1989 (Taylor's Version)"}
+    original = _p(title="1989 [LP]", tags=["Taylor Swift"])
+    reissue = _p(title="1989 (Taylor's Version) [LP]", tags=["Taylor Swift"], url="/products/tv")
+    res = Crawler._parse(rel, _payload(original, reissue))
+    assert [r["url"] for r in res] == ["https://www.moviemars.com/products/tv"]
+    # and the plain release does not match the re-recording
+    plain = Crawler._parse({"artist": "Taylor Swift", "title": "1989"}, _payload(original, reissue))
+    assert [r["title"] for r in plain] == ["1989 [LP]"]
+
+
+def test_format_parenthetical_is_still_ignored():
+    rel = {"artist": "Slint", "title": "Spiderland"}
+    assert len(Crawler._parse(rel, _payload(_p(title="Spiderland (180g)")))) == 1
+
+
+def test_non_latin_title_and_artist_match():
+    rel = {"artist": "坂本龍一", "title": "音楽図鑑"}
+    ok = _p(title="音楽図鑑", tags=["坂本龍一", "Vinyl"])
+    other = _p(title="音楽図鑑", tags=["Someone Else"])
+    assert len(Crawler._parse(rel, _payload(ok))) == 1
+    assert Crawler._parse(rel, _payload(other)) == []
+
+
+def test_parenthesised_bundle_is_rejected():
+    rel = {"artist": "Led Zeppelin", "title": "Presence"}
+    p = _p(title="Presence (LP/CD)", tags=["Led Zeppelin"])
+    assert Crawler._parse(rel, _payload(p)) == []
+
+
+def test_results_sorted_cheapest_priced_first():
+    rel = {"artist": "Slint", "title": "Spiderland"}
+    pl = _payload(_p(price="40.95", url="/products/a"), _p(price=None, url="/products/b"),
+                  _p(price="25.95", url="/products/c"))
+    res = Crawler._parse(rel, pl)
+    assert [r["price"] for r in res] == [25.95, 40.95, None]

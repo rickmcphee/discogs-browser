@@ -34,11 +34,16 @@ still returns ten unrelated vinyl items — so the crawler decides what a miss
 is. A hit is kept only if all of these hold:
 
 1. `type` is `Vinyl` (case-insensitive) and `available` is true.
-2. No bracketed segment of the title names another medium (`[LP/CD]`,
-   `[Bonus CD]`): a bundle's price is not a record's price.
-3. The product title with bracketed segments removed equals the release title
-   with bracketed segments removed, both normalised (lower-case, punctuation
-   and the word "and" dropped, leading "the" dropped). Equality, not prefix:
+2. No square-bracketed or parenthesised segment of the title names another
+   medium (`[LP/CD]`, `(LP/CD)`, `[Bonus CD]`): a bundle's price is not a
+   record's price.
+3. The product title with edition notes removed equals the release title with
+   the same removal, both normalised (case-folded, punctuation and the word
+   "and" dropped, leading "the" dropped; Unicode letters are kept, so
+   non-Latin titles and artists compare). Square-bracketed segments are
+   dropped whole; a parenthesis is dropped only when it reads as a format or
+   pressing note (`(180g)`, `(LP)`), because it can name the recording itself
+   (`1989 (Taylor's Version)`). Equality, not prefix:
    `OK Computer: OKNOTOK 1997 2017` must not stand in for `OK Computer`.
 4. The artist matches a tag. The store strips `&` from tags and truncates
    long names, so a tag of 20+ characters that the artist starts with also
@@ -46,7 +51,9 @@ is. A hit is kept only if all of these hold:
 
 Each kept hit yields `url` (query string stripped), `price`, `currency` USD,
 `condition` "New", the store's own `title`, and `cover_image_url`.
-`shipping` is `None`: the store's shipping is computed at checkout.
+`shipping` is `None`: the store's shipping is computed at checkout. Hits are
+returned priced-first, cheapest first, because the worker persists only the
+first match.
 
 ## Failure semantics
 
