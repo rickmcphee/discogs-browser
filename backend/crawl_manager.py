@@ -673,6 +673,19 @@ class CrawlManager:
 
             try:
                 matches, bot_detected = await self._paced_search(crawler_id, plugin, target, pages)
+            except ShopifyCooldownError as e:
+                # No request was made: an earlier 429 put every Shopify store
+                # behind a cooldown. That is no evidence about this site, so it
+                # is neither a failure for the breaker nor a finished lookup --
+                # the crawler cools for the Shopify cooldown's remainder and the
+                # row comes back narrowed to it, the same as a breaker cooldown.
+                self._site_cooldown_until[crawler_id] = max(
+                    self._site_cooldown_until.get(crawler_id, 0.0), time.monotonic() + e.remaining,
+                )
+                deferred.setdefault(row_id, []).append(crawler_id)
+                if is_last_unit_for_row:
+                    await resolve_row(row_id)
+                continue
             except Exception as e:
                 log.error(
                     "[%s] Crawl failed for %s - %s (%s): %s",

@@ -162,3 +162,12 @@ that page 1 populates buys a stateless `products.json` walk nothing, and a
 429 on page 2 after a clean page 1 is the signature of the edge throttling the
 follow-up request that carries it. Behaviour is otherwise unchanged: a 429 is
 still never retried and still counts toward the two-consecutive-sites abort.
+
+**Amendment (2026-12-13):** a release crawler can now sit behind the shared
+Shopify cooldown too. The MovieMars release crawler
+(`2026-12-13-moviemars-crawler-design.md`) gates each lookup on
+`shopify_throttle`, so the release-crawl worker pool handles
+`ShopifyCooldownError`: it is not counted as a site failure, and the row is
+deferred narrowed to that crawler for the cooldown's remainder instead of
+resolving as done. This is the one place the worker pool reads the throttle;
+the pool otherwise stays out of this document's scope.
