@@ -4643,6 +4643,45 @@ async def test_drain_one_batch_defers_a_row_whose_only_crawler_is_cooling_down(p
     assert row["pending_crawler_ids"] == [crawler_id]
 
 
+async def test_drain_one_batch_defers_rather_than_fails_on_a_shopify_cooldown(pg_schema):
+    """A ShopifyCooldownError means no request was made, so it is no evidence
+    about the site: it must not count toward the breaker or let the row
+    resolve as done, or the target is never looked up once the cooldown ends."""
+    from shopify_throttle import ShopifyCooldownError
+    with db.get_admin_pool().connection() as conn:
+        db.register_crawler(conn, "Amazon", "/x.py")
+        crawler_id = conn.execute("SELECT id FROM crawlers WHERE site_name = 'Amazon'").fetchone()["id"]
+        db.upsert_catalog_release(conn, {
+            "discogs_id": "r1", "artist": "A", "title": "T", "year": None, "label": None,
+            "format": None, "discogs_price": None, "barcode": None, "cover_image_url": None,
+            "discogs_url": None,
+        })
+        db.enqueue_crawl_queue(conn, "r1")
+        conn.commit()
+
+    manager = CrawlManager()
+    manager._browser = MagicMock()
+    manager._stealth = MagicMock()
+    fake_plugin = AsyncMock()
+    fake_plugin.search = AsyncMock(side_effect=ShopifyCooldownError(900))
+    fake_plugin._db_id = crawler_id
+    fake_plugin._db_site_name = "Amazon"
+
+    with patch("crawler._new_context", new=AsyncMock(return_value=(MagicMock(), MagicMock()))):
+        await manager._drain_one_batch("worker-test", {crawler_id: fake_plugin}, pages={})
+
+    assert manager._site_consecutive_failures.get(crawler_id, 0) == 0
+    assert manager._site_cooldown_until[crawler_id] > time.monotonic() + 800
+    with db.get_admin_pool().connection() as conn:
+        row = conn.execute(
+            "SELECT status, pending_crawler_ids, available_at > CURRENT_TIMESTAMP AS still_deferred "
+            "FROM crawl_queue WHERE discogs_id = 'r1'"
+        ).fetchone()
+    assert row["status"] == "pending"
+    assert row["pending_crawler_ids"] == [crawler_id]
+    assert row["still_deferred"]
+
+
 async def test_drain_one_batch_resets_failure_count_on_success(pg_schema):
     with db.get_admin_pool().connection() as conn:
         db.register_crawler(conn, "Amazon", "/x.py")
