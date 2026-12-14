@@ -15,6 +15,10 @@ from projections import request, result
 DIR = "backend/crawlers/"
 DEFAULT_TYPE = "release"
 
+if not request.subject_exists("backend/crawlers"):
+    result(schema="architecture/v0")
+    raise SystemExit
+
 entities, relationships = {}, {}
 
 

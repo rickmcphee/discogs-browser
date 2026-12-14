@@ -18,8 +18,12 @@ def parse(path):
     return ast.parse(open(f"{request.root}/{path}", encoding="utf-8").read())
 
 
+if not request.subject_exists("backend/routers"):
+    result(schema="architecture/v0")
+    raise SystemExit
+
 prefixes = {}
-if request.subject_exists("backend/main.py"):
+if "backend/main.py" in request.files():
     for node in ast.walk(parse("backend/main.py")):
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                 and node.func.attr == "include_router" and node.args
