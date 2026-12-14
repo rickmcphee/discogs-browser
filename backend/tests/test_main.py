@@ -39,7 +39,22 @@ def _bundled_plugin_paths():
     return sorted(main.BUNDLED_CRAWLERS_DIR.glob("*.py"))
 
 
-def test_app_boots_and_health_check_succeeds(pg_test_db):
+@pytest.fixture
+def _reset_seeded_crawlers(pg_test_db):
+    """Starting the app seeds every bundled crawler, and pg_test_db tears its
+    pools down without truncating anything, so a test that boots the app with
+    seeding unpatched leaves the whole crawlers table behind. Only one test in
+    this file used to clean up, inline at its own end, so any run that
+    deselected it (`-k crawler`) handed those rows to the next file -- where
+    test_queue_router counts work units per enabled release crawler and saw
+    the bundled ones as well as its own two."""
+    yield
+    with db.get_admin_pool().connection() as conn:
+        conn.execute("TRUNCATE catalog, users, crawlers, stock_item_identities CASCADE")
+        conn.commit()
+
+
+def test_app_boots_and_health_check_succeeds(pg_test_db, _reset_seeded_crawlers):
     with patch("main.crawl_manager.start_worker_pool", new=AsyncMock()), \
          patch("main.crawl_manager.stop_worker_pool", new=AsyncMock()), \
          patch("main.migrate_legacy_config_file"):
@@ -49,7 +64,7 @@ def test_app_boots_and_health_check_succeeds(pg_test_db):
     assert r.status_code == 200
 
 
-def test_startup_seeds_bundled_crawlers(pg_test_db):
+def test_startup_seeds_bundled_crawlers(pg_test_db, _reset_seeded_crawlers):
     with patch("main.crawl_manager.start_worker_pool", new=AsyncMock()), \
          patch("main.crawl_manager.stop_worker_pool", new=AsyncMock()), \
          patch("main.migrate_legacy_config_file"):
@@ -60,7 +75,7 @@ def test_startup_seeds_bundled_crawlers(pg_test_db):
     assert len(crawlers) == len(_bundled_plugin_paths())
 
 
-def test_startup_seeds_catalog_crawlers_with_genre_summary(pg_test_db):
+def test_startup_seeds_catalog_crawlers_with_genre_summary(pg_test_db, _reset_seeded_crawlers):
     with patch("main.crawl_manager.start_worker_pool", new=AsyncMock()), \
          patch("main.crawl_manager.stop_worker_pool", new=AsyncMock()), \
          patch("main.migrate_legacy_config_file"):
@@ -95,7 +110,7 @@ def test_startup_seeds_catalog_crawlers_with_genre_summary(pg_test_db):
     assert century_media["genre_summary"] == "Metal label spanning death, black, and gothic metal."
 
 
-def test_startup_seeds_catalog_crawlers_with_genre(pg_test_db):
+def test_startup_seeds_catalog_crawlers_with_genre(pg_test_db, _reset_seeded_crawlers):
     with patch("main.crawl_manager.start_worker_pool", new=AsyncMock()), \
          patch("main.crawl_manager.stop_worker_pool", new=AsyncMock()), \
          patch("main.migrate_legacy_config_file"):
@@ -259,7 +274,7 @@ async def test_schedule_resync_loop_survives_a_failing_iteration(monkeypatch):
     assert len(calls) > 1
 
 
-def test_shutdown_cancels_the_schedule_resync_task(pg_test_db):
+def test_shutdown_cancels_the_schedule_resync_task(pg_test_db, _reset_seeded_crawlers):
     import main
 
     with patch("main.crawl_manager.start_worker_pool", new=AsyncMock()), \
@@ -313,7 +328,7 @@ async def test_price_drop_sweep_loop_survives_a_failing_iteration(monkeypatch):
     assert len(calls) > 1
 
 
-def test_shutdown_cancels_the_price_drop_sweep_task(pg_test_db):
+def test_shutdown_cancels_the_price_drop_sweep_task(pg_test_db, _reset_seeded_crawlers):
     import main
 
     with patch("main.crawl_manager.start_worker_pool", new=AsyncMock()), \
@@ -365,7 +380,7 @@ def test_sweep_expired_price_drops_removes_only_rows_past_the_window(pg_test_db)
     assert [r["id"] for r in remaining] == [oldest + 1]
 
 
-def test_startup_starts_log_writer_and_shutdown_stops_it(pg_test_db):
+def test_startup_starts_log_writer_and_shutdown_stops_it(pg_test_db, _reset_seeded_crawlers):
     import logging_config
     import main
 
