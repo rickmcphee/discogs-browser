@@ -1,0 +1,311 @@
+{
+ "resources": {
+  "results": {
+   "products": [
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "ok-computer-lp",
+     "id": 8335339421983,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/98fea47ffddb254c02fddf221ffdf8d0_3ba5679b-cf60-4ff4-bd8e-810d2fc77b16.jpg?v=1777616352",
+     "price": "40.95",
+     "price_max": "40.95",
+     "price_min": "40.95",
+     "tags": [
+      "634904078119",
+      "Featured DVDs",
+      "HasImage",
+      "OK Computer LP",
+      "Radiohead",
+      "Vinyl"
+     ],
+     "title": "OK Computer [LP]",
+     "type": "Vinyl",
+     "url": "/products/ok-computer-lp?_pos=1&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "OK Computer [LP] cover art",
+      "aspect_ratio": 1.0,
+      "height": 1080,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/98fea47ffddb254c02fddf221ffdf8d0_3ba5679b-cf60-4ff4-bd8e-810d2fc77b16.jpg?v=1777616352",
+      "width": 1080
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "ok-computer-oknotok-1997-2017-2-lp",
+     "id": 8410605814047,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/5e8c85644b3c8c60dfdb1c54a1857099.jpg?v=1785668357",
+     "price": "49.95",
+     "price_max": "49.95",
+     "price_min": "49.95",
+     "tags": [
+      "634904086817",
+      "Featured DVDs",
+      "HasImage",
+      "OK Computer OKNOTOK 1997 2017 2 LP",
+      "Radiohead",
+      "Vinyl"
+     ],
+     "title": "OK Computer: OKNOTOK 1997 2017 [2 LP]",
+     "type": "Vinyl",
+     "url": "/products/ok-computer-oknotok-1997-2017-2-lp?_pos=2&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "OK Computer: OKNOTOK 1997 2017 [2 LP] cover art",
+      "aspect_ratio": 1.0,
+      "height": 1080,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/5e8c85644b3c8c60dfdb1c54a1857099.jpg?v=1785668357",
+      "width": 1080
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "ok-computer-1",
+     "id": 8873451290911,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/98fea47ffddb254c02fddf221ffdf8d0_40330982-a79f-4804-8b0e-5ed17542f85c.jpg?v=1777615443",
+     "price": "15.95",
+     "price_max": "15.95",
+     "price_min": "15.95",
+     "tags": [
+      "634904078126",
+      "CD",
+      "Featured DVDs",
+      "HasImage",
+      "OK Computer",
+      "Radiohead"
+     ],
+     "title": "OK Computer",
+     "type": "CD",
+     "url": "/products/ok-computer-1?_pos=3&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "OK Computer cover art",
+      "aspect_ratio": 1.0,
+      "height": 1080,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/98fea47ffddb254c02fddf221ffdf8d0_40330982-a79f-4804-8b0e-5ed17542f85c.jpg?v=1777615443",
+      "width": 1080
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "ok-computer-oknotok-1997-2017-2-cd",
+     "id": 8410589495583,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/8c0de9bf0b8883d6d7ac6430f2b64ed5.jpg?v=1788435163",
+     "price": "17.95",
+     "price_max": "17.95",
+     "price_min": "17.95",
+     "tags": [
+      "634904086824",
+      "CD",
+      "Featured DVDs",
+      "HasImage",
+      "OK Computer OKNOTOK 1997 2017 2 CD",
+      "Radiohead"
+     ],
+     "title": "OK Computer: OKNOTOK 1997 2017 [2 CD]",
+     "type": "CD",
+     "url": "/products/ok-computer-oknotok-1997-2017-2-cd?_pos=4&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "OK Computer: OKNOTOK 1997 2017 [2 CD] cover art",
+      "aspect_ratio": 1.09,
+      "height": 991,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/8c0de9bf0b8883d6d7ac6430f2b64ed5.jpg?v=1788435163",
+      "width": 1080
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "ok-computer",
+     "id": 8585306210591,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/02f76582166e19baf4e1e1f7ac074e75_3c5beb7f-9109-4d61-994a-f993888c7694.jpg?v=1793750755",
+     "price": "15.95",
+     "price_max": "15.95",
+     "price_min": "15.95",
+     "tags": [
+      "724385522925",
+      "CD",
+      "Featured DVDs",
+      "HasImage",
+      "OK Computer",
+      "Radiohead"
+     ],
+     "title": "OK Computer",
+     "type": "CD",
+     "url": "/products/ok-computer?_pos=5&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "OK Computer cover art",
+      "aspect_ratio": 1.158,
+      "height": 933,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/02f76582166e19baf4e1e1f7ac074e75_3c5beb7f-9109-4d61-994a-f993888c7694.jpg?v=1793750755",
+      "width": 1080
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "classic-album-under-review-radiohead-ok-computer",
+     "id": 10466920431903,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/a6f1d99552f02207d71e4e812e2ae9fb.jpg?v=1774523773",
+     "price": "9.95",
+     "price_max": "9.95",
+     "price_min": "9.95",
+     "tags": [],
+     "title": "Classic Album Under Review: Radiohead - OK Computer",
+     "type": "Movie",
+     "url": "/products/classic-album-under-review-radiohead-ok-computer?_pos=6&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "Classic Album Under Review: Radiohead - OK Computer cover art",
+      "aspect_ratio": 0.709,
+      "height": 1261,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/a6f1d99552f02207d71e4e812e2ae9fb.jpg?v=1774523773",
+      "width": 894
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "in-rainbows-180-gram-vinyl",
+     "id": 8354617229599,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/1fcd3cf66f388f39f55731e3c7930a9f.jpg?v=1786538740",
+     "price": "37.95",
+     "price_max": "37.95",
+     "price_min": "37.95",
+     "tags": [
+      "634904032418",
+      "Featured DVDs",
+      "HasImage",
+      "In Rainbows 180 Gram Vinyl",
+      "Radiohead",
+      "Vinyl"
+     ],
+     "title": "In Rainbows [180 Gram Vinyl]",
+     "type": "Vinyl",
+     "url": "/products/in-rainbows-180-gram-vinyl?_pos=7&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "In Rainbows [180 Gram Vinyl] cover art",
+      "aspect_ratio": 1.107,
+      "height": 976,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/1fcd3cf66f388f39f55731e3c7930a9f.jpg?v=1786538740",
+      "width": 1080
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "pablo-honey-lp",
+     "id": 8485647122719,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/c844b17b52e593d1eabd1d50d71ec2d3_69d70d00-a5e6-441c-855c-a4fa91cff2bc.jpg?v=1792682037",
+     "price": "37.95",
+     "price_max": "37.95",
+     "price_min": "37.95",
+     "tags": [
+      "634904077914",
+      "Featured DVDs",
+      "HasImage",
+      "Pablo Honey LP",
+      "Radiohead",
+      "Vinyl"
+     ],
+     "title": "Pablo Honey [LP]",
+     "type": "Vinyl",
+     "url": "/products/pablo-honey-lp?_pos=8&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "Pablo Honey [LP] cover art",
+      "aspect_ratio": 1.0,
+      "height": 1080,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/c844b17b52e593d1eabd1d50d71ec2d3_69d70d00-a5e6-441c-855c-a4fa91cff2bc.jpg?v=1792682037",
+      "width": 1080
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "the-bends-lp",
+     "id": 8359442514207,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/c3c8c60a2c8207d99639c8fd146c40ef.jpg?v=1784889072",
+     "price": "37.95",
+     "price_max": "37.95",
+     "price_min": "37.95",
+     "tags": [
+      "634904078010",
+      "Featured DVDs",
+      "HasImage",
+      "Radiohead",
+      "The Bends LP",
+      "Vinyl"
+     ],
+     "title": "The Bends [LP]",
+     "type": "Vinyl",
+     "url": "/products/the-bends-lp?_pos=9&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "The Bends [LP] cover art",
+      "aspect_ratio": 1.0,
+      "height": 1080,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/c3c8c60a2c8207d99639c8fd146c40ef.jpg?v=1784889072",
+      "width": 1080
+     }
+    },
+    {
+     "available": true,
+     "compare_at_price_max": "0.00",
+     "compare_at_price_min": "0.00",
+     "handle": "kid-a-1",
+     "id": 8813564559647,
+     "image": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/0c0117b46451f6c3cf6669fd6b671dd9.jpg?v=1794153519",
+     "price": "15.95",
+     "price_max": "15.95",
+     "price_min": "15.95",
+     "tags": [
+      "634904078225",
+      "CD",
+      "Featured DVDs",
+      "HasImage",
+      "Kid A",
+      "Radiohead"
+     ],
+     "title": "Kid A",
+     "type": "CD",
+     "url": "/products/kid-a-1?_pos=10&_psq=Radiohead+OK+Computer+vinyl&_psid=3f9e6364d&_ss=e",
+     "variants": [],
+     "vendor": "MovieMars",
+     "featured_image": {
+      "alt": "Kid A cover art",
+      "aspect_ratio": 1.253,
+      "height": 862,
+      "url": "https://cdn.shopify.com/s/files/1/0679/7833/0399/files/0c0117b46451f6c3cf6669fd6b671dd9.jpg?v=1794153519",
+      "width": 1080
+     }
+    }
+   ]
+  }
+ }
+}
