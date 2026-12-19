@@ -1,0 +1,27 @@
+{
+  "id": "python-dependencies-backend",
+  "title": "Python dependencies: backend",
+  "extractor": "python-dependencies",
+  "renderer": "dependencies",
+  "inputs": {
+    "root": "backend"
+  },
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
+  "relevance": [
+    "backend/**/pyproject.toml",
+    "backend/uv.lock",
+    "backend/poetry.lock",
+    "backend/pdm.lock",
+    "backend/requirements*.txt",
+    "backend/requirements/**",
+    "backend/setup.py",
+    "backend/setup.cfg",
+    "backend/Pipfile",
+    "backend/Pipfile.lock"
+  ]
+}
