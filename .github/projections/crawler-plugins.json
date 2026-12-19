@@ -1,0 +1,21 @@
+{
+  "id": "crawler-plugins",
+  "title": "Crawler plugins",
+  "extractor": {
+    "sources": [
+      ".github/projections/crawler-plugins/extract.py"
+    ],
+    "access": "files",
+    "command": [
+      "python3",
+      ".github/projections/crawler-plugins/extract.py"
+    ]
+  },
+  "renderer": "architecture",
+  "tokens": {
+    "estimator": "1"
+  },
+  "relevance": [
+    "backend/crawlers/**"
+  ]
+}

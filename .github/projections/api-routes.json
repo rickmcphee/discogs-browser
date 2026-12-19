@@ -1,0 +1,22 @@
+{
+  "id": "api-routes",
+  "title": "API routes",
+  "extractor": {
+    "sources": [
+      ".github/projections/api-routes/extract.py"
+    ],
+    "access": "files",
+    "command": [
+      "python3",
+      ".github/projections/api-routes/extract.py"
+    ]
+  },
+  "renderer": "architecture",
+  "tokens": {
+    "estimator": "1"
+  },
+  "relevance": [
+    "backend/routers/**",
+    "backend/main.py"
+  ]
+}
