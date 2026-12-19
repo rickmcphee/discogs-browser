@@ -1,0 +1,21 @@
+{
+  "id": "discogs-client",
+  "title": "Discogs client",
+  "extractor": {
+    "sources": [
+      ".github/projections/discogs-client/extract.py"
+    ],
+    "access": "files",
+    "command": [
+      "python3",
+      ".github/projections/discogs-client/extract.py"
+    ]
+  },
+  "renderer": "architecture",
+  "tokens": {
+    "estimator": "1"
+  },
+  "relevance": [
+    "backend/discogs.py"
+  ]
+}
