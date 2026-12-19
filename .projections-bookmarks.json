@@ -1,0 +1,20 @@
+{
+  "format": "projections.bookmarks",
+  "version": 0,
+  "bookmarks": [
+    {
+      "id": "python-dependencies-backend-pr-514",
+      "title": "#514 chore: promote this week's dependency updates to main (#514)",
+      "projectionId": "python-dependencies-backend",
+      "before": "1a075926450b299e123e80f0dfb58043e18d252b",
+      "after": "cd3c0cf33591d196ea45a6c1a5b285a5a8ff23e1"
+    },
+    {
+      "id": "python-dependencies-backend-pr-502",
+      "title": "#502 chore: promote this week's dependency updates to main (#502)",
+      "projectionId": "python-dependencies-backend",
+      "before": "7e1208bed5a31b275d149f6ba5921fad3f1765a8",
+      "after": "745299d0e31f7cdad4b7fd7bae986c8279485740"
+    }
+  ]
+}
