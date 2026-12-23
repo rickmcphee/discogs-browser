@@ -3,6 +3,7 @@ import pytest
 import respx
 
 from config import save_config
+from crawl_progress import reset_page_reporter, set_page_reporter
 from crawlers.lavidaesunmus import Crawler
 
 _STORE_URL = "https://www.lavidaesunmus.com/wp-json/wc/store/v1/products"
@@ -54,7 +55,17 @@ def _page(rows, total_pages=1):
     return httpx.Response(200, json=rows, headers={"X-WP-TotalPages": str(total_pages)})
 
 
+def _listing_variations(product, variations):
+    """A variable product as the store sends it, naming its own variations."""
+    if product["type"] != "variable" or "variations" in product:
+        return product
+    ids = [{"id": v["id"]} for v in variations if v["parent"] == product["id"]]
+    return {**product, "variations": ids}
+
+
 async def _crawl(products, tags, variations=()):
+    products = [_listing_variations(p, variations) for p in products]
+
     def store(request):
         if request.url.params.get("type") == "variation":
             return _page(list(variations))
@@ -252,6 +263,55 @@ async def test_format_tags_vanishing_from_the_theme_raises():
 async def test_variable_products_with_no_variations_raises():
     with pytest.raises(RuntimeError, match="variation"):
         await _crawl([_product(), _product(pid=2, kind="variable")], [_tags(1, "lp")])
+
+
+async def test_one_missing_variation_raises():
+    parents = [
+        {**_product(pid=1, kind="variable"), "variations": [{"id": 10}]},
+        {**_product(pid=2, kind="variable"), "variations": [{"id": 20}, {"id": 21}]},
+    ]
+    with pytest.raises(RuntimeError, match="variation"):
+        await _crawl(
+            parents, [_tags(1, "lp")],
+            [_variation(10, parent=1), _variation(20, parent=2)],
+        )
+
+
+async def test_sold_out_variations_are_fetched_so_a_mid_crawl_sale_is_not_a_gap():
+    seen = []
+
+    def store(request):
+        seen.append(dict(request.url.params))
+        if request.url.params.get("type") == "variation":
+            return _page([_variation(10, in_stock=False), _variation(11)])
+        return _page([{**_product(kind="variable"), "variations": [{"id": 10}, {"id": 11}]}])
+
+    with respx.mock:
+        respx.get(_STORE_URL).mock(side_effect=store)
+        respx.get(_WP_URL).mock(return_value=_page([_tags(1, "lp")]))
+        items = [item async for item in Crawler().crawl_catalog()]
+
+    assert len(items) == 1
+    assert "stock_status[]" not in seen[-1]
+
+
+async def test_every_fetched_page_is_reported_as_it_arrives():
+    reported = []
+
+    async def reporter(page, count):
+        reported.append((page, count))
+
+    token = set_page_reporter(reporter)
+    try:
+        await _crawl(
+            [_product(), _product(pid=2, kind="variable")],
+            [_tags(1, "lp"), _tags(2, "lp"), _tags(3)],
+            [_variation(10, parent=2)],
+        )
+    finally:
+        reset_page_reporter(token)
+
+    assert reported == [(1, 2), (2, 3), (3, 1)]
 
 
 async def test_a_walk_yielding_nothing_raises():

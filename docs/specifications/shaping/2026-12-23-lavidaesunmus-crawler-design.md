@@ -26,9 +26,11 @@ fix the design:
 ## Shape
 
 A catalog crawler covering the whole shop, the store's own releases and its
-distro alike. It walks three feeds (in-stock products, the format tags, in-stock
+distro alike. It walks three feeds (in-stock products, the format tags, all
 variations), ordered by id, paced by `crawl_delay_seconds`, and joins them by
-product id.
+product id. Each fetched page is reported as it arrives. Variations are not
+filtered by stock at the source, so one that sells out mid-crawl is still
+returned.
 
 **What is a record**
 
@@ -55,4 +57,4 @@ product id.
 
 A catalog snapshot replaces the previous one, so the crawl raises rather than
 complete on: a response that is not a product listing, no format tag anywhere,
-in-stock variable products with no variation returned, or no rows at all.
+an in-stock variable product missing any variation it lists, or no rows at all.

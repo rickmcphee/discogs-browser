@@ -42,20 +42,39 @@ class Crawler:
         delay = float(cfg.get("crawl_delay_seconds", 30))
         failure_limit = int(cfg.get("consecutive_failure_limit", 10))
 
+        pages_fetched = 0
+
         async with httpx.AsyncClient(base_url=self.base_url, follow_redirects=True) as client:
             async def walk(path: str, params: dict) -> list:
-                return await self._walk(client, path, params, delay, failure_limit)
+                nonlocal pages_fetched
+                rows = {}
+                page, total_pages = 1, 1
+                while page <= total_pages:
+                    batch, total_pages = await self._page(
+                        client, path, {**params, "page": page}, delay, failure_limit
+                    )
+                    rows.update((row["id"], row) for row in batch)
+                    pages_fetched += 1
+                    await report_page(pages_fetched, len(batch))
+                    page += 1
+                return list(rows.values())
 
-            in_stock = {"stock_status[]": "instock"}
-            products = await walk(_STORE_PATH, in_stock)
+            products = await walk(_STORE_PATH, {"stock_status[]": "instock"})
             tagged = await walk(_WP_PATH, {"_fields": "id,class_list"})
-            variations = await walk(_STORE_PATH, {**in_stock, "type": "variation"})
+            # Sold-out ones included: a pressing that sells out between the two
+            # walks must still be here, or it reads as a gap in the feed.
+            variations = await walk(_STORE_PATH, {"type": "variation"})
 
         formats = {row["id"]: self._formats(row) for row in tagged}
         if not any(formats.values()):
             raise RuntimeError("no format tag on any product -- the store's theme changed")
-        if not variations and any(p.get("type") == "variable" for p in products):
-            raise RuntimeError("variable products in stock but no variation returned")
+        returned = {v["id"] for v in variations}
+        for product in products:
+            if product.get("type") != "variable" or product.get("is_in_stock") is not True:
+                continue
+            listed = {v.get("id") for v in product.get("variations") or []}
+            if not listed or listed - returned:
+                raise RuntimeError(f"variation missing for in-stock product {product['id']}")
 
         parents = {p["id"]: p for p in products}
         items = []
@@ -73,7 +92,6 @@ class Crawler:
         items = [item for item in items if item is not None]
 
         log.info("Read %d vinyl rows from %d products", len(items), len(products))
-        await report_page(1, len(items))
         for item in items:
             yield item
 
@@ -82,23 +100,18 @@ class Crawler:
         if not items:
             raise RuntimeError("parsed 0 vinyl items across the La Vida Es Un Mus catalog")
 
-    async def _walk(self, client, path, params, delay, failure_limit) -> list:
-        rows = {}
-        page, total_pages = 1, 1
-        while page <= total_pages:
-            r = await get_with_retry(
-                client, path,
-                params={**params, "per_page": _PER_PAGE, "page": page, "orderby": "id", "order": "asc"},
-                delay=delay, failure_limit=failure_limit,
-            )
-            batch = r.json()
-            pages_header = r.headers.get("X-WP-TotalPages", "")
-            if not isinstance(batch, list) or not pages_header.isdigit():
-                raise RuntimeError(f"{path} page {page} is not a product listing")
-            total_pages = int(pages_header)
-            rows.update((row["id"], row) for row in batch)
-            page += 1
-        return list(rows.values())
+    @staticmethod
+    async def _page(client, path, params, delay, failure_limit) -> tuple:
+        r = await get_with_retry(
+            client, path,
+            params={**params, "per_page": _PER_PAGE, "orderby": "id", "order": "asc"},
+            delay=delay, failure_limit=failure_limit,
+        )
+        batch = r.json()
+        total_pages = r.headers.get("X-WP-TotalPages", "")
+        if not isinstance(batch, list) or not total_pages.isdigit():
+            raise RuntimeError(f"{path} page {params['page']} is not a product listing")
+        return batch, int(total_pages)
 
     @staticmethod
     def _formats(row: dict) -> list:
