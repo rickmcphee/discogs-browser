@@ -277,7 +277,7 @@ async def test_one_missing_variation_raises():
         )
 
 
-async def test_sold_out_variations_are_fetched_so_a_mid_crawl_sale_is_not_a_gap():
+async def test_neither_feed_is_filtered_by_stock_so_a_sale_cannot_shift_its_pages():
     seen = []
 
     def store(request):
@@ -292,7 +292,7 @@ async def test_sold_out_variations_are_fetched_so_a_mid_crawl_sale_is_not_a_gap(
         items = [item async for item in Crawler().crawl_catalog()]
 
     assert len(items) == 1
-    assert "stock_status[]" not in seen[-1]
+    assert not [params for params in seen if "stock_status[]" in params]
 
 
 async def test_every_fetched_page_is_reported_as_it_arrives():

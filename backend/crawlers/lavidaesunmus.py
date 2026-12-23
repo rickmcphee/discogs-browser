@@ -59,10 +59,10 @@ class Crawler:
                     page += 1
                 return list(rows.values())
 
-            products = await walk(_STORE_PATH, {"stock_status[]": "instock"})
+            # No stock filter on either walk: a sale mid-crawl would shrink a
+            # filtered listing and shift a later row onto a page already read.
+            products = await walk(_STORE_PATH, {})
             tagged = await walk(_WP_PATH, {"_fields": "id,class_list"})
-            # Sold-out ones included: a pressing that sells out between the two
-            # walks must still be here, or it reads as a gap in the feed.
             variations = await walk(_STORE_PATH, {"type": "variation"})
 
         formats = {row["id"]: self._formats(row) for row in tagged}

@@ -26,11 +26,11 @@ fix the design:
 ## Shape
 
 A catalog crawler covering the whole shop, the store's own releases and its
-distro alike. It walks three feeds (in-stock products, the format tags, all
+distro alike. It walks three feeds (all products, the format tags, all
 variations), ordered by id, paced by `crawl_delay_seconds`, and joins them by
-product id. Each fetched page is reported as it arrives. Variations are not
-filtered by stock at the source, so one that sells out mid-crawl is still
-returned.
+product id. Each fetched page is reported as it arrives. Nothing is filtered by
+stock at the source: a sale mid-crawl would shrink a filtered listing and shift a
+later row onto a page already read.
 
 **What is a record**
 
