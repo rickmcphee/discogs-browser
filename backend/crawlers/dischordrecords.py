@@ -18,7 +18,7 @@ _H1_RE = re.compile(
 )
 # The site has served both quote styles.
 _OG_IMAGE_RE = re.compile(
-    r"""<meta content=(["'])(?P<url>.*?)\1 property=["']og:image["']>"""
+    r"""<meta content=(["'])(?P<url>(?:(?!\1).)*)\1 property=["']og:image["']>"""
 )
 _PRICES_DIV_RE = re.compile(
     r"""<div class=["']productGeneral["'] id=["']productPrices["']>(?P<body>.*?)</div>""",

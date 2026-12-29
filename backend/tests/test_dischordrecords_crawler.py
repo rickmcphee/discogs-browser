@@ -508,3 +508,16 @@ def test_parse_release_accepts_double_quoted_attributes():
         "url": "https://dischord.com/release/205/cathedral-hill",
         "cover_image_url": "https://s3.amazonaws.com/x/cathedral-hill.jpg",
     }]
+
+
+@pytest.mark.parametrize("quote", ["'", '"'])
+def test_cover_image_capture_stays_inside_its_own_attribute(quote):
+    meta = (
+        f"<meta content={quote}Gray Matter{quote} property={quote}og:title{quote}>"
+        f"<meta content={quote}https://s3.amazonaws.com/x/c.jpg{quote} property={quote}og:image{quote}>"
+    )
+    page = meta + _detail_page(_H1_SINGLE, _ONE_VINYL_BUTTON, og_image=None)
+
+    items = Crawler._parse_release(page, "/release/203/the-mark")
+
+    assert items[0]["cover_image_url"] == "https://s3.amazonaws.com/x/c.jpg"
