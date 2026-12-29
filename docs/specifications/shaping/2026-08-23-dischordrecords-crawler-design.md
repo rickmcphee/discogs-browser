@@ -113,6 +113,14 @@ artist/title fallback-or-skip logic is needed — if this structure doesn't
 parse, that's markup drift and the release is a hard failure (see Error
 handling), not a "no artist source" skip like other crawlers' convention.
 
+**Amendment (2026-12-29):** the live site now double-quotes the attributes
+this crawler matches on the detail page (`class="releaseNumber"`,
+`class="productGeneral" id="productPrices"`, `content="..."
+property="og:image"`), where it served single quotes when this was written.
+The single-quote-only patterns failed the whole crawl on its first release.
+All of them accept either quote style; read the HTML samples here as
+structure, not as a quoting contract.
+
 ### Price/format: one button per purchasable format, absent means unavailable
 
 ```html
