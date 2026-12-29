@@ -474,3 +474,50 @@ def test_site_metadata():
     assert Crawler.base_url == "https://dischord.com"
     assert Crawler.crawler_type == "catalog"
     assert Crawler.genre == "punk"
+
+
+_DOUBLE_QUOTED_PAGE = """
+<meta content="https://s3.amazonaws.com/x/cathedral-hill.jpg" property="og:image">
+<div id="productInfo">
+<h1>
+<span class="releaseNumber">
+<a style="font-weight:normal;color:black" href="/label/dischord">Dischord</a>
+205
+</span>
+<a href="/band/gray-matter">Gray Matter</a>
+<cite>Cathedral Hill</cite>
+</h1>
+<div class="productGeneral" id="productPrices">
+<span class='button' style='margin-bottom: 0.5em'><a rel="nofollow" data-method="post" href="/cart/add/4223">Preorder 12&quot; EP $20</a></span>
+</div>
+<div id="productDescription">
+</div>
+</div>
+"""
+
+
+def test_parse_release_accepts_double_quoted_attributes():
+    items = Crawler._parse_release(_DOUBLE_QUOTED_PAGE, "/release/205/cathedral-hill")
+
+    assert items == [{
+        "artist": "Gray Matter",
+        "title": 'Cathedral Hill — 12" EP',
+        "format": "Vinyl",
+        "price": 20.0,
+        "currency": "USD",
+        "url": "https://dischord.com/release/205/cathedral-hill",
+        "cover_image_url": "https://s3.amazonaws.com/x/cathedral-hill.jpg",
+    }]
+
+
+@pytest.mark.parametrize("quote", ["'", '"'])
+def test_cover_image_capture_stays_inside_its_own_attribute(quote):
+    meta = (
+        f"<meta content={quote}Gray Matter{quote} property={quote}og:title{quote}>"
+        f"<meta content={quote}https://s3.amazonaws.com/x/c.jpg{quote} property={quote}og:image{quote}>"
+    )
+    page = meta + _detail_page(_H1_SINGLE, _ONE_VINYL_BUTTON, og_image=None)
+
+    items = Crawler._parse_release(page, "/release/203/the-mark")
+
+    assert items[0]["cover_image_url"] == "https://s3.amazonaws.com/x/c.jpg"
