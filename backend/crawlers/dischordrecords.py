@@ -11,14 +11,18 @@ from crawl_progress import report_detail, report_page
 _PAGE_LINK_RE = re.compile(r'/label/dischord\?page=(\d+)')
 _RELEASE_LINK_RE = re.compile(r'href="(/release/[^"]+)"')
 _H1_RE = re.compile(
-    r"<h1>\s*<span class='releaseNumber'>.*?</span>\s*"
+    r"""<h1>\s*<span class=["']releaseNumber["']>.*?</span>\s*"""
     r'<a href="/band/[^"]*">(?P<artist>[^<]+)</a>\s*'
     r"<cite>(?P<title>[^<]+)</cite>",
     re.DOTALL,
 )
-_OG_IMAGE_RE = re.compile(r"<meta content='(?P<url>[^']*)' property='og:image'>")
+# The site has served both quote styles.
+_OG_IMAGE_RE = re.compile(
+    r"""<meta content=(["'])(?P<url>.*?)\1 property=["']og:image["']>"""
+)
 _PRICES_DIV_RE = re.compile(
-    r"<div class='productGeneral' id='productPrices'>(?P<body>.*?)</div>", re.DOTALL
+    r"""<div class=["']productGeneral["'] id=["']productPrices["']>(?P<body>.*?)</div>""",
+    re.DOTALL,
 )
 # Matches a cart anchor by its href alone -- any attribute order, any extra
 # attributes -- rather than pinning the exact attribute string Rails emits
